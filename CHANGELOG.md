@@ -2,11 +2,29 @@
 
 All notable changes to CleanEX are documented in this file.
 
-## [Unreleased]
+## [1.3] - 2026-12-09
 
 ### Added
 
 - **Example data**: a "Try with example data" link in step 1 loads a built-in synthetic Dualex dataset (4 groups, 24 measurements, with `NaN` readings), so the app can be tried without a Dualex file. A note states that the data are synthetic. Available in the four languages and checked against `tests/data/example_dualex.csv` by the tests.
+- Page description for search engines and link previews.
+- Regression tests for all the fixes below (104 checks in total).
+
+### Fixed
+
+- **"Deselect all" in the browser**: the fix in 1.2 only worked in the tests. In the browser, Shiny turns an empty selection sent by JavaScript into `NULL`, so "Deselect all" followed by Clean still used the default columns. Column and chart-parameter selections now use a dedicated input type that keeps an empty selection empty, and the tests go through Shiny's real conversion.
+- **Stale merge result**: cleaning again, reassigning treatments or regenerating the final file now clears the previous merge. Before, the merge panel could show the old result with wrong counts (e.g. "-48 + 96 rows") and offer a combined file that no longer matched the current data (old format, old treatment names).
+- **Chart with no parameter selected**: deselecting every parameter and clicking "Generate chart" now shows a warning instead of silently drawing all parameters.
+- **Group order** in step 4 is now natural (T1, T2, T10; 1, 2, 10 even when one group is blank), as in the chart.
+- **Parameter order** in the chart is the same in long and wide format (Chl, Flav, Anth, NBI) instead of alphabetical in long format.
+- **Merge error messages** now follow a language change.
+- **Merge sort**: rows without a time go last within their date instead of first (they were read as 00:00:00).
+- **Dark mode**: hints, merge preview labels, error messages and links are now readable on the dark background.
+- Italian wording of the note on the first launch.
+
+### Removed
+
+- Unused code: a JSON helper, an unused chart argument, unused CSS rules and a leftover cache folder from an earlier version of the page.
 
 ## [1.2] - 2026-11-20
 

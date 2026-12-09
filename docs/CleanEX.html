@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="Browser-based tool to clean, organise and explore Dualex leaf optical data (Chl, Flav, Anth, NBI). Runs entirely in your browser: no data upload.">
 
 <title>CleanEX</title>
 <style>
@@ -129,7 +130,6 @@ cookieconsent.run({
       outline: none !important;
     }
     body .navbar { background-color: #1E261D !important; }
-    body .navbar { background-color: #1E261D !important; }
     body .navbar * { color: #A8C5A0 !important; }
     /* Cookie banner — classi esatte Quarto */
     footer.footer,
@@ -168,8 +168,10 @@ cookieconsent.run({
 
 
 <meta property="og:title" content="CleanEX">
+<meta property="og:description" content="Browser-based tool to clean, organise and explore Dualex leaf optical data (Chl, Flav, Anth, NBI). Runs entirely in your browser: no data upload.">
 <meta property="og:site_name" content="CleanEX">
 <meta name="twitter:title" content="CleanEX">
+<meta name="twitter:description" content="Browser-based tool to clean, organise and explore Dualex leaf optical data (Chl, Flav, Anth, NBI). Runs entirely in your browser: no data upload.">
 <meta name="twitter:card" content="summary">
 </head>
 
@@ -232,13 +234,11 @@ COL_RENAME &lt;- c(
   "mesure"     = "measure"
 )
 
-PARAM_COLS &lt;- c("Chl", "Flav", "Anth", "NBI")
-
 # Colonne descrittive: mai trattate come parametri (né nel formato long né nel grafico)
 META_COLS &lt;- c("date", "time", "temp", "group", "treatment", "measure", "face",
                "longitude", "latitude", "altitude", "qual_sat", "etal")
 
-APP_VERSION &lt;- "v.1.2"
+APP_VERSION &lt;- "v.1.3"
 
 # ── Dati di esempio sintetici, non misure reali ──────────────────────────────
 # Stesso contenuto di tests/data/example_dualex.csv (verificato dai test).
@@ -337,6 +337,12 @@ err_text &lt;- function(tx, msg) {
   if (is.character(v) &amp;&amp; length(v) == 1) v else msg
 }
 
+# Shiny converte un array JavaScript vuoto in NULL (unlist(list())), che non si distingue
+# da "selezione mai toccata". Con questo tipo ("nome:cleanex.strings" lato JS) un elenco
+# vuoto arriva come character(0): "Deseleziona tutte" resta davvero una selezione vuota.
+registerInputHandler("cleanex.strings", function(x, shinysession, name) as.character(unlist(x)),
+                     force = TRUE)
+
 warn_box &lt;- function(...) {
   div(style = "margin-top:.8rem; padding:.7rem 1rem; background:#FEF3C7; border:1px solid #FCD34D; border-radius:6px; font-size:.88rem; color:#92400E;", ...)
 }
@@ -347,7 +353,7 @@ TR &lt;- list(
     app_subtitle    = "Pulizia e visualizzazione dati da",
     app_descr       = "Sensore ottico portatile per la misura non distruttiva di Chl, Flav, Anth e NBI su foglie intatte — Metos Global.",
     privacy_title    = "Sicurezza dei Dati &amp; Privacy al 100%",
-    privacy_body     = "Questa applicazione viene eseguita interamente all'interno del tuo browser tramite tecnologia WebAssembly. I tuoi dati non lasciano mai il tuo computer e nessun file viene inviato a server esterni. È utilizzabile anche offline. Nota: il primo avvio potrebbe essere necessario qualche secondo per il caricamento dell'ambiente R.",
+    privacy_body     = "Questa applicazione viene eseguita interamente all'interno del tuo browser tramite tecnologia WebAssembly. I tuoi dati non lasciano mai il tuo computer e nessun file viene inviato a server esterni. È utilizzabile anche offline. Nota: al primo avvio potrebbero essere necessari alcuni secondi per caricare l'ambiente R.",
     status_waiting  = "In attesa",
     status_loaded   = "✓ File caricato",
     status_clean    = "✓ File pulito",
@@ -372,7 +378,7 @@ TR &lt;- list(
     stat_cols       = "colonne",
     stat_groups     = "gruppi",
     stat_file       = "nome file",
-    preview8        = "Anteprima dati",
+    preview_lbl     = "Anteprima dati",
     step4           = "4 — Assegna i trattamenti ai gruppi",
     trt_hint        = "Inserisci il nome del trattamento per ciascun gruppo. Se lasciato vuoto, viene usato il numero del gruppo.",
     trt_placeholder = "Trattamento per gruppo ",
@@ -393,6 +399,7 @@ TR &lt;- list(
     btn_chart       = "Genera grafico",
     btn_dl_png      = "Scarica PNG",
     chart_no_params = "Nessun parametro numerico disponibile nel file finale.",
+    warn_no_params  = "Nessun parametro selezionato: seleziona almeno un parametro da visualizzare.",
     chart_ylab      = "Valore medio",
     jitter_label    = "Mostra punti individuali (jitter)",
     jitter_sub      = "Visualizza ogni singola misura come puntino, utile per individuare outlier o valutare la distribuzione",
@@ -451,7 +458,7 @@ TR &lt;- list(
     stat_cols       = "columns",
     stat_groups     = "groups",
     stat_file       = "file name",
-    preview8        = "Data preview",
+    preview_lbl     = "Data preview",
     step4           = "4 — Assign treatments to groups",
     trt_hint        = "Enter the treatment name for each group. If left blank, the group number will be used.",
     trt_placeholder = "Treatment for group ",
@@ -472,6 +479,7 @@ TR &lt;- list(
     btn_chart       = "Generate chart",
     btn_dl_png      = "Download PNG",
     chart_no_params = "No numeric parameters available in the final file.",
+    warn_no_params  = "No parameter selected: select at least one parameter to display.",
     chart_ylab      = "Mean value",
     jitter_label    = "Show individual data points (jitter)",
     jitter_sub      = "Overlay each measurement as a dot, useful to spot outliers or assess distribution",
@@ -530,7 +538,7 @@ TR &lt;- list(
     stat_cols       = "columnas",
     stat_groups     = "grupos",
     stat_file       = "nombre del archivo",
-    preview8        = "Vista previa de los datos",
+    preview_lbl     = "Vista previa de los datos",
     step4           = "4 — Asignar los tratamientos a los grupos",
     trt_hint        = "Introduzca el nombre del tratamiento para cada grupo. Si se deja vacío, se usa el número del grupo.",
     trt_placeholder = "Tratamiento del grupo ",
@@ -551,6 +559,7 @@ TR &lt;- list(
     btn_chart       = "Generar gráfico",
     btn_dl_png      = "Descargar PNG",
     chart_no_params = "No hay parámetros numéricos disponibles en el archivo final.",
+    warn_no_params  = "Ningún parámetro seleccionado: seleccione al menos un parámetro para mostrar.",
     chart_ylab      = "Valor medio",
     jitter_label    = "Mostrar puntos individuales (jitter)",
     jitter_sub      = "Muestra cada medición como un punto, útil para detectar valores atípicos o valorar la distribución",
@@ -609,7 +618,7 @@ TR &lt;- list(
     stat_cols       = "colonnes",
     stat_groups     = "groupes",
     stat_file       = "nom du fichier",
-    preview8        = "Aperçu des données",
+    preview_lbl     = "Aperçu des données",
     step4           = "4 — Attribuer les traitements aux groupes",
     trt_hint        = "Saisissez le nom du traitement pour chaque groupe. S'il est laissé vide, le numéro du groupe est utilisé.",
     trt_placeholder = "Traitement du groupe ",
@@ -630,6 +639,7 @@ TR &lt;- list(
     btn_chart       = "Générer le graphique",
     btn_dl_png      = "Télécharger le PNG",
     chart_no_params = "Aucun paramètre numérique disponible dans le fichier final.",
+    warn_no_params  = "Aucun paramètre sélectionné : sélectionnez au moins un paramètre à afficher.",
     chart_ylab      = "Valeur moyenne",
     jitter_label    = "Afficher les points individuels (jitter)",
     jitter_sub      = "Affiche chaque mesure sous forme de point, utile pour repérer les valeurs aberrantes ou évaluer la distribution",
@@ -815,7 +825,7 @@ extract_unit &lt;- function(param_name) {
 
 # ── Rendering grafico a barre con error bar, stile theme_bw, palette ggsci npg ─
 draw_bar_chart &lt;- function(df, params, trt_col = "treatment", ylab = "Mean value",
-                            is_dark = FALSE, show_jitter = FALSE) {
+                            show_jitter = FALSE) {
   pal_npg_base &lt;- c("#E64B35", "#4DBBD5", "#00A087", "#3C5488", "#F39B7F",
                      "#8491B4", "#91D1C2", "#DC0000", "#7E6148", "#B09C85")
   pal      &lt;- adjustcolor(pal_npg_base, alpha.f = 0.8)
@@ -913,16 +923,10 @@ draw_bar_chart &lt;- function(df, params, trt_col = "treatment", ylab = "Mean va
   invisible(trt_colors)
 }
 
-# ── Serializza un vettore R in array JS di stringhe ───────────────────────────
-jsonlite_like_array &lt;- function(x) {
-  esc &lt;- gsub('"', '\\\\"', x)
-  paste0("[", paste0('"', esc, '"', collapse = ","), "]")
-}
-
 # ── Parametri numerici disponibili per il grafico (wide o long) ──────────────
 get_available_chart_params &lt;- function(df) {
   if ("parameter" %in% colnames(df) &amp;&amp; "value" %in% colnames(df)) {
-    sort(unique(df$parameter))
+    unique(as.character(df$parameter))   # stesso ordine delle colonne del formato wide
   } else {
     get_param_cols(df)
   }
@@ -983,6 +987,7 @@ sort_chrono &lt;- function(df) {
   tm &lt;- if ("time" %in% colnames(df)) {
     p &lt;- strsplit(trimws(as.character(df$time)), ":", fixed = TRUE)
     vapply(p, function(z) {
+      if (!length(z)) return(NA_real_)          # ora mancante: in fondo alla giornata, non 00:00:00
       z &lt;- suppressWarnings(as.numeric(z)); z &lt;- c(z, 0, 0, 0)[1:3]
       if (anyNA(z)) NA_real_ else sum(z * c(3600, 60, 1))
     }, numeric(1))
@@ -1056,6 +1061,10 @@ ui &lt;- page_fluid(
     .toggle-actions { display: flex; gap: .8rem; margin-bottom: .9rem; }
     .link-btn { background: none; border: none; padding: 0; font-size: .85rem; color: #2D6A4F; font-weight: 600; cursor: pointer; text-decoration: underline; }
     .link-btn:hover { color: #1C4430; }
+    .muted     { color: #6B7280; }
+    .err-text  { color: #991B1B; font-size: .9rem; }
+    .sub-label { font-size: .86rem; font-weight: 600; color: #374151; margin-bottom: .4rem; }
+    .app-link  { color: #2D6A4F; text-decoration: underline; }
     #example_btn { display: inline-block; margin-top: .6rem; font-size: .92rem; font-weight: 600; color: #2D6A4F; }
     .badge-idle  { background: #E9ECF0; color: #4B5563; }
     .badge-ok    { background: #D1FAE5; color: #065F46; }
@@ -1097,11 +1106,6 @@ ui &lt;- page_fluid(
       outline: none; transition: border-color .12s;
     }
     .trt-input:focus { border-color: #2D6A4F; }
-    .trt-table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: .86rem; }
-    .trt-table thead th { background: #F3F4F6; font-weight: 700; color: #374151; border-bottom: 2px solid #D1D5DB; padding: .5rem .8rem; text-align: left; }
-    .trt-table tbody td { padding: .4rem .8rem; border-bottom: 1px solid #F0F1F3; vertical-align: middle; }
-    .trt-table tbody tr:last-child td { border-bottom: none; }
-    .trt-table tbody tr:hover td { background: #FAFBFA; }
     .pivot-toggle {
       display: flex; align-items: center; gap: .85rem; padding: 1rem 1.2rem;
       border-radius: 8px; border: 1.5px solid #E2E6EA; background: #FAFAFA;
@@ -1153,7 +1157,7 @@ ui &lt;- page_fluid(
     .rename-chip .arr { color: #9CA3AF; margin: 0 .3rem; }
     .rename-chip .to  { color: #1C4430; font-weight: 700; }
     /* ── dark mode ─────────────────────────────────────────────────────────── */
-    body.dark, body.dark html { background: #141A13 !important; color: #D8E8D5 !important; }
+    body.dark { background: #141A13 !important; color: #D8E8D5 !important; }
     body.dark .dx-card { background: #1E261D; border-color: #334430; box-shadow: 0 1px 6px rgba(0,0,0,.3); }
     body.dark .app-title { color: #E8F4E5; }
     body.dark .app-subtitle { color: #7A9975; }
@@ -1176,6 +1180,10 @@ ui &lt;- page_fluid(
     body.dark .toggle-meta { color: #7A9975; }
     body.dark .link-btn { color: #6FCF7F; }
     body.dark .link-btn:hover { color: #A8E0A0; }
+    body.dark .muted     { color: #7A9975; }
+    body.dark .err-text  { color: #F87171; }
+    body.dark .sub-label { color: #C5D8C2; }
+    body.dark .app-link  { color: #6FCF7F; }
     body.dark #example_btn { color: #6FCF7F; }
     body.dark #clean_btn { background: #3A6B35; } body.dark #clean_btn:hover { background: #4A8A44; }
     body.dark #trt_btn   { background: #1D4ED8; } body.dark #trt_btn:hover   { background: #2563EB; }
@@ -1192,9 +1200,6 @@ ui &lt;- page_fluid(
     body.dark .preview-wrap table { background: #1E261D; }
     body.dark .rename-chip { background: #2D2010; border-color: #5A3E1A; color: #D4A050; }
     body.dark .rename-chip .to { color: #6FCF7F; }
-    body.dark .trt-table thead th { background: #253023; color: #C5D8C2; border-color: #334430; }
-    body.dark .trt-table tbody td { border-color: #2A3528; color: #B8D0B5; }
-    body.dark .trt-table tbody tr:hover td { background: #1E2E1D; }
     body.dark .trt-badge { background: #253023; border-color: #334430; color: #B8D0B5; }
     body.dark .trt-input { background: #253023; border-color: #334430; color: #D8E8D5; }
     body.dark .trt-input:focus { border-color: #5A9B55; }
@@ -1253,12 +1258,14 @@ ui &lt;- page_fluid(
 
     Shiny.addCustomMessageHandler('downloadCSV', function(msg) {
       var blob = new Blob([msg.content], {type: 'text/csv;charset=utf-8;'});
+      var url  = URL.createObjectURL(blob);
       var link = document.createElement('a');
-      link.href = URL.createObjectURL(blob);
+      link.href = url;
       link.download = msg.filename;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
+      setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
     });
 
     Shiny.addCustomMessageHandler('downloadPNG', function(msg) {
@@ -1286,10 +1293,9 @@ ui &lt;- page_fluid(
 
     function updateMeta() {
       var active = document.querySelectorAll('.col-toggle.active').length;
-      var total  = document.querySelectorAll('.col-toggle').length;
       var sel = [];
       document.querySelectorAll('.col-toggle.active').forEach(function(t) { sel.push(t.getAttribute('data-col')); });
-      Shiny.setInputValue('selected_cols',    sel,    {priority: 'event'});
+      Shiny.setInputValue('selected_cols:cleanex.strings', sel, {priority: 'event'});
       Shiny.setInputValue('active_col_count', active, {priority: 'event'});
     }
 
@@ -1312,7 +1318,7 @@ ui &lt;- page_fluid(
       document.querySelectorAll('.chart-param-toggle.active').forEach(function(t) {
         sel.push(t.getAttribute('data-param'));
       });
-      Shiny.setInputValue('chart_params', sel, {priority: 'event'});
+      Shiny.setInputValue('chart_params:cleanex.strings', sel, {priority: 'event'});
     }
 
     $(document).on('shiny:value', function(e) {
@@ -1348,7 +1354,7 @@ ui &lt;- page_fluid(
   uiOutput("merge_panel"),
 
   hr(class = "section-divider"),
-  div(style = "text-align:center; font-size:.92rem; color:#6B7280; padding:.5rem 0 1.5rem;",
+  div(class = "muted", style = "text-align:center; font-size:.92rem; padding:.5rem 0 1.5rem;",
     uiOutput("app_credits")
   )
 )
@@ -1361,7 +1367,7 @@ server &lt;- function(input, output, session) {
     groups = NULL, error = NULL, base_name = NULL, chart_png_b64 = NULL,
     df_merged = NULL, merge_error = NULL, df_prev_preview = NULL,
     sel_cols = NULL, trt_vals = list(), decimal_warn = FALSE, merge_warn = 0L,
-    is_example = FALSE, file_name = NULL
+    is_example = FALSE, file_name = NULL, chart_no_sel = FALSE
   )
 
   lang &lt;- reactive({ if (is.null(input$ui_lang)) "en" else input$ui_lang })
@@ -1373,7 +1379,7 @@ server &lt;- function(input, output, session) {
       p(class = "app-subtitle", tx$app_subtitle, " ",
         tags$a(href = "https://metos.global/en/dualex/",
                target = "_blank",
-               style = "color:#2D6A4F; font-weight:700; text-decoration:underline;",
+               class = "app-link", style = "font-weight:700;",
                "Dualex — Metos Global.")),
       p(class = "app-subtitle", style = "font-size:.9rem; color:#9CA3AF; margin-top:.1rem;",
         tx$app_descr)
@@ -1396,15 +1402,15 @@ server &lt;- function(input, output, session) {
     tagList(
       cr$pre,
       tags$a(href = "https://www.mauromaver.eu", target = "_blank",
-             style = "color:#2D6A4F; font-weight:700; text-decoration:underline;", "Mauro Maver"),
+             class = "app-link", style = "font-weight:700;", "Mauro Maver"),
       " · ",
       tags$span(style = "color:#9CA3AF; font-size:.88rem;", APP_VERSION),
       cr$bug,
       tags$a(href = "https://github.com/Stramon1um", target = "_blank",
-             style = "color:#2D6A4F; font-weight:600; text-decoration:underline;", "GitHub"),
+             class = "app-link", style = "font-weight:600;", "GitHub"),
       cr$or,
       tags$a(href = "mailto:mauro.maver@univr.it",
-             style = "color:#2D6A4F; font-weight:600; text-decoration:underline;", cr$mail),
+             class = "app-link", style = "font-weight:600;", cr$mail),
       " 😊"
     )
   })
@@ -1422,11 +1428,20 @@ server &lt;- function(input, output, session) {
     )
   })
 
+  # Risultati derivati dal file finale (file finale, grafico, merge): vanno azzerati
+  # ogni volta che un passo precedente viene rifatto, altrimenti restano risultati
+  # calcolati su dati che non esistono più (es. un merge in wide dopo il passaggio al long).
+  clear_results &lt;- function() {
+    rv$df_final &lt;- rv$chart_png_b64 &lt;- rv$df_merged &lt;- rv$merge_error &lt;- rv$error &lt;- NULL
+    rv$merge_warn &lt;- 0L; rv$chart_no_sel &lt;- FALSE
+  }
+
   # Carica un file Dualex (o i dati di esempio) e azzera tutto lo stato a valle
   load_data &lt;- function(path, name, is_example = FALSE) {
-    rv$df_raw &lt;- rv$df_clean &lt;- rv$df_trt &lt;- rv$df_final &lt;- rv$groups &lt;- rv$error &lt;- rv$chart_png_b64 &lt;- NULL
-    rv$df_merged &lt;- rv$merge_error &lt;- rv$df_prev_preview &lt;- rv$sel_cols &lt;- NULL
-    rv$trt_vals &lt;- list(); rv$decimal_warn &lt;- FALSE; rv$merge_warn &lt;- 0L
+    rv$df_raw &lt;- rv$df_clean &lt;- rv$df_trt &lt;- rv$groups &lt;- NULL
+    rv$df_prev_preview &lt;- rv$sel_cols &lt;- NULL
+    clear_results()
+    rv$trt_vals &lt;- list(); rv$decimal_warn &lt;- FALSE
     rv$is_example &lt;- is_example; rv$file_name &lt;- name
     tryCatch({
       rv$df_raw    &lt;- parse_dx_raw(path)
@@ -1464,8 +1479,12 @@ server &lt;- function(input, output, session) {
     vals[[as.character(input$trt_edit$g)]] &lt;- input$trt_edit$v
     rv$trt_vals &lt;- vals
   })
+  # Parametri scelti per il grafico. Mai toccati: tutti. Tutti deselezionati: nessuno
+  # (il grafico mostra un avviso). Selezione di un file precedente senza parametri in
+  # comune con quello attuale: di nuovo tutti.
   current_chart_params &lt;- function(avail) {
-    sel &lt;- intersect(input$chart_params, avail)
+    if (!is.null(input$chart_params) &amp;&amp; !length(unlist(input$chart_params))) return(character(0))
+    sel &lt;- intersect(unlist(input$chart_params), avail)
     if (length(sel)) sel else avail
   }
 
@@ -1522,7 +1541,8 @@ server &lt;- function(input, output, session) {
 
   observeEvent(input$clean_btn, {
     req(rv$df_raw)
-    rv$df_clean &lt;- rv$df_trt &lt;- rv$df_final &lt;- rv$groups &lt;- rv$error &lt;- rv$chart_png_b64 &lt;- NULL
+    rv$df_clean &lt;- rv$df_trt &lt;- rv$groups &lt;- NULL
+    clear_results()
     tryCatch({
       df   &lt;- rv$df_raw
       keep &lt;- input$selected_cols
@@ -1536,11 +1556,8 @@ server &lt;- function(input, output, session) {
       df      &lt;- apply_rename(df)
       grp_col &lt;- grep("^group$", colnames(df), ignore.case = TRUE, value = TRUE)
       if (!length(grp_col)) grp_col &lt;- grep("group", colnames(df), ignore.case = TRUE, value = TRUE)
-      if (length(grp_col)) {
-        grps      &lt;- unique(df[[grp_col[1]]])
-        nums      &lt;- suppressWarnings(as.numeric(grps))
-        rv$groups &lt;- if (!anyNA(nums)) grps[order(nums)] else sort(grps)
-      }
+      # ordine naturale (T2 prima di T10, anche con un gruppo vuoto), come nel grafico
+      if (length(grp_col)) rv$groups &lt;- natural_sort(df[[grp_col[1]]])
       rv$df_clean &lt;- df
     }, error = function(e) rv$error &lt;- conditionMessage(e))
   })
@@ -1563,7 +1580,7 @@ server &lt;- function(input, output, session) {
     tx &lt;- t()
     if (!is.null(rv$error) &amp;&amp; is.null(rv$df_clean)) {
       div(class = "dx-card",
-        div(style = "color:#991B1B; font-size:.9rem;", icon("circle-exclamation"), " ", err_text(tx, rv$error)))
+        div(class = "err-text", icon("circle-exclamation"), " ", err_text(tx, rv$error)))
     } else if (!is.null(rv$df_clean)) {
       df      &lt;- rv$df_clean
       grp     &lt;- if (!is.null(rv$groups)) length(rv$groups) else "—"
@@ -1577,7 +1594,7 @@ server &lt;- function(input, output, session) {
         p(class = "section-label", tx$summary),
         if (is.null(rv$groups)) warn_box(icon("triangle-exclamation"), " ", tx$warn_no_group),
         if (length(chips)) tagList(
-          p(style = "font-size:.82rem; color:#6B7280; margin-bottom:.4rem;", tx$renamed_lbl),
+          p(class = "muted", style = "font-size:.82rem; margin-bottom:.4rem;", tx$renamed_lbl),
           div(class = "rename-chips", chips),
           hr(class = "section-divider")
         ),
@@ -1587,7 +1604,7 @@ server &lt;- function(input, output, session) {
           div(class="stat-item", span(class="stat-val", grp),      span(class="stat-lbl", tx$stat_groups)),
           div(class="stat-item", span(class="stat-val", paste0(rv$base_name, "_clean.csv")), span(class="stat-lbl", tx$stat_file))
         ),
-        p(class = "section-label", tx$preview8),
+        p(class = "section-label", tx$preview_lbl),
         div(class = "preview-wrap", tableOutput("preview_tbl"))
       )
     }
@@ -1610,7 +1627,7 @@ server &lt;- function(input, output, session) {
     })
     div(class = "dx-card",
       p(class = "section-label", tx$step4),
-      p(style = "font-size:.86rem; color:#6B7280; margin-bottom:1rem;", tx$trt_hint),
+      p(class = "muted", style = "font-size:.86rem; margin-bottom:1rem;", tx$trt_hint),
       div(class = "trt-grid", inputs),
       hr(class = "section-divider"),
       div(style = "display:flex; gap:.8rem; align-items:center; flex-wrap:wrap;",
@@ -1623,7 +1640,8 @@ server &lt;- function(input, output, session) {
 
   observeEvent(input$trt_btn, {
     req(rv$df_clean, rv$groups)
-    rv$df_trt &lt;- rv$df_final &lt;- rv$error &lt;- rv$chart_png_b64 &lt;- NULL
+    rv$df_trt &lt;- NULL
+    clear_results()
     tryCatch({
       df      &lt;- rv$df_clean
       grp_col &lt;- grep("^group$", colnames(df), ignore.case = TRUE, value = TRUE)
@@ -1694,7 +1712,7 @@ server &lt;- function(input, output, session) {
 
   observeEvent(input$pivot_btn, {
     req(rv$df_trt)
-    rv$df_final &lt;- rv$error &lt;- rv$chart_png_b64 &lt;- NULL
+    clear_results()
     tryCatch({
       rv$df_final &lt;- if (isTRUE(input$pivot_long)) pivot_long(rv$df_trt) else rv$df_trt
     }, error = function(e) rv$error &lt;- conditionMessage(e))
@@ -1760,7 +1778,7 @@ server &lt;- function(input, output, session) {
     div(class = "dx-card",
       p(class = "section-label", tx$step6),
       p(class = "chart-hint", tx$chart_hint),
-      p(style = "font-size:.82rem; color:#6B7280; margin-bottom:.5rem; font-weight:600;", tx$chart_param_lbl),
+      p(class = "muted", style = "font-size:.82rem; margin-bottom:.5rem; font-weight:600;", tx$chart_param_lbl),
       div(class = "chart-param-grid", pills),
       div(id = "jitter-toggle",
           class = paste("pivot-toggle", if (isTRUE(isolate(input$show_jitter))) "on"),
@@ -1784,7 +1802,8 @@ server &lt;- function(input, output, session) {
     rv$chart_png_b64 &lt;- NULL
 
     sel_params &lt;- current_chart_params(get_available_chart_params(rv$df_final))
-    if (!length(sel_params)) return(NULL)
+    rv$chart_no_sel &lt;- !length(sel_params)   # tutti deselezionati: avviso, nessun grafico
+    if (rv$chart_no_sel) return(NULL)
 
     # Il grafico lavora direttamente su wide o long (param_values): nessuna
     # ricostruzione del wide, quindi nessuna riga persa.
@@ -1794,7 +1813,7 @@ server &lt;- function(input, output, session) {
     n_row   &lt;- ceiling(n_p / n_col)
     png(tmpfile, width = 5.2 * n_col, height = 4.6 * n_row, units = "in", res = 300)
     drawn &lt;- tryCatch({
-      draw_bar_chart(rv$df_final, sel_params, ylab = t()$chart_ylab, is_dark = FALSE,
+      draw_bar_chart(rv$df_final, sel_params, ylab = t()$chart_ylab,
                      show_jitter = isTRUE(input$show_jitter))
       TRUE
     }, error = function(e) {
@@ -1809,6 +1828,7 @@ server &lt;- function(input, output, session) {
   })
 
   output$chart_render_wrap &lt;- renderUI({
+    if (isTRUE(rv$chart_no_sel)) return(warn_box(icon("triangle-exclamation"), " ", t()$warn_no_params))
     req(rv$chart_png_b64)
     div(class = "chart-wrap",
       tags$img(src = paste0("data:image/png;base64,", rv$chart_png_b64))
@@ -1834,9 +1854,9 @@ server &lt;- function(input, output, session) {
     tx &lt;- t()
     div(class = "dx-card",
       p(class = "section-label", tx$step7),
-      p(style = "font-size:.9rem; color:#6B7280; margin-bottom:1rem;", tx$merge_hint),
+      p(class = "muted", style = "font-size:.9rem; margin-bottom:1rem;", tx$merge_hint),
       # ── Anteprima file corrente ───────────────────────────────────────────
-      p(style = "font-size:.86rem; font-weight:600; color:#374151; margin-bottom:.4rem;",
+      p(class = "sub-label",
         tx$merge_preview_curr),
       div(class = "preview-wrap", style = "margin-bottom:1.2rem;",
         tableOutput("merge_curr_tbl")),
@@ -1866,14 +1886,14 @@ server &lt;- function(input, output, session) {
     rv$merge_warn &lt;- 0L
     tryCatch({
       rv$df_prev_preview &lt;- read_cleanex_csv(input$merge_file_in$datapath)
-    }, error = function(e) rv$merge_error &lt;- t()$merge_err_read)
+    }, error = function(e) rv$merge_error &lt;- "merge_err_read")   # chiave: tradotta al rendering
   })
 
   output$merge_prev_preview_ui &lt;- renderUI({
     req(rv$df_prev_preview)
     tx &lt;- t()
     tagList(
-      p(style = "font-size:.86rem; font-weight:600; color:#374151; margin-bottom:.4rem;",
+      p(class = "sub-label",
         tx$merge_preview_prev),
       div(class = "preview-wrap", style = "margin-bottom:1.2rem;",
         tableOutput("merge_prev_tbl"))
@@ -1894,7 +1914,7 @@ server &lt;- function(input, output, session) {
       cols_curr &lt;- colnames(rv$df_final)
       cols_prev &lt;- colnames(df_prev)
       if (!identical(sort(cols_curr), sort(cols_prev))) {
-        rv$merge_error &lt;- t()$merge_err_cols
+        rv$merge_error &lt;- "merge_err_cols"
         return()
       }
       df_prev &lt;- df_prev[, cols_curr, drop = FALSE]
@@ -1905,14 +1925,14 @@ server &lt;- function(input, output, session) {
       rv$merge_warn &lt;- sum(row_key(df_curr) %in% row_key(df_prev))
       rv$df_merged &lt;- sort_chrono(rbind(df_prev, df_curr))
     }, error = function(e) {
-      rv$merge_error &lt;- t()$merge_err_read
+      rv$merge_error &lt;- "merge_err_read"
     })
   })
 
   output$merge_status_ui &lt;- renderUI({
     if (!is.null(rv$merge_error)) {
       div(style = "margin-top:.8rem; padding:.7rem 1rem; background:#FEE2E2; border:1px solid #FECACA; border-radius:6px; font-size:.9rem; color:#991B1B;",
-        icon("circle-exclamation"), " ", rv$merge_error)
+        icon("circle-exclamation"), " ", err_text(t(), rv$merge_error))
     } else if (!is.null(rv$df_merged)) {
       n1 &lt;- nrow(rv$df_final)
       n2 &lt;- nrow(rv$df_merged) - n1

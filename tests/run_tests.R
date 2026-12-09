@@ -18,6 +18,7 @@ root      <- normalizePath(file.path(dirname(this_file), ".."))
 qmd       <- Sys.getenv("CLEANEX_QMD", file.path(root, "CleanEX.qmd"))
 EXAMPLE   <- file.path(root, "tests", "data", "example_dualex.csv")
 stopifnot(file.exists(qmd), file.exists(EXAMPLE))
+PARAM_COLS <- c("Chl", "Flav", "Anth", "NBI")   # parametri del file di esempio
 
 # ── Carica il codice dell'app (tutto tranne l'ultima riga shinyApp(...)) ──────
 q     <- readLines(qmd, encoding = "UTF-8")
@@ -53,6 +54,10 @@ write_tmp <- function(txt = NULL, raw = NULL) {
 upload  <- function(path) list(name = basename(path), datapath = path, size = file.size(path), type = "text/csv")
 default_cols <- function(rv) { a <- colnames(rv$df_raw); a[!tolower(a) %in% tolower(DEFAULT_DROP)] }
 page_html <- function(x) as.character(x$html)
+# Valore come arriva al server dal JavaScript dell'app (array JS -> handler Shiny reale).
+# testServer non passa dagli handler: senza questo un elenco vuoto sembrerebbe list(),
+# mentre nel browser Shiny lo trasforma in NULL.
+from_js <- function(...) shiny:::applyInputHandlers(list("x:cleanex.strings" = list(...)))$x
 example_txt <- paste(readLines(EXAMPLE), collapse = "\n")
 HDR5 <- paste(readLines(EXAMPLE)[1:5], collapse = "\n")
 
@@ -119,6 +124,7 @@ check("dd/mm/yy e dd/mm/yyyy ordinati insieme", identical(sort_chrono(m)$v, c(2L
 dd <- data.frame(date = c("16/07/2026", "", "15/07/2026"), time = "10:00:00", v = 1:3, stringsAsFactors = FALSE)
 check("data mancante: righe valide ordinate, quella senza data in fondo", identical(sort_chrono(dd)$v, c(3L, 1L, 2L)))
 check("ordine per ora (9:05:03 < 09:59:59 < 10:00:00)", identical(sort_chrono(data.frame(date = "16/07/2026", time = c("9:05:03", "10:00:00", "09:59:59"), v = 1:3, stringsAsFactors = FALSE))$v, c(1L, 3L, 2L)))
+check("ora mancante: in fondo alla giornata, non come 00:00:00", identical(sort_chrono(data.frame(date = "16/07/2026", time = c("08:00:00", "", "07:00:00"), v = 1:3, stringsAsFactors = FALSE))$v, c(3L, 1L, 2L)))
 check("natural_sort: 3 < 10, T2 < T10", identical(natural_sort(c("10", "3", "11", "4")), c("3", "4", "10", "11")) && identical(natural_sort(c("T10", "T2", "t1")), c("t1", "T2", "T10")))
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -154,6 +160,7 @@ dfn <- data.frame(treatment = as.character(c(3, 10, 4, 11, 3, 10, 4, 11)), P = a
 check("ordine dei trattamenti naturale (3, 4, 10, 11)", identical(compute_mean_se(dfn, "P")$treatment, c("3", "4", "10", "11")))
 lg <- data.frame(treatment = rep(c("A", "B"), each = 4), parameter = rep(c("P", "Q"), 4), value = c("1", "10", "2", "20", "3", "30", "NaN", "40"), stringsAsFactors = FALSE)
 check("grafico dal long: parametri separati, NaN ignorato", identical(compute_mean_se(lg, "P")$mean, c(1.5, 3)) && identical(compute_mean_se(lg, "Q")$mean, c(15, 35)))
+check("parametri del grafico: stesso ordine in wide e long", identical(get_available_chart_params(exr), PARAM_COLS) && identical(get_available_chart_params(pivot_long(exr)), PARAM_COLS))
 
 # ══════════════════════════════════════════════════════════════════════════════
 section("7. App (server Shiny reale): flusso completo sul file di esempio")
@@ -210,8 +217,8 @@ app_test(testServer(server, {
   session$setInputs(ui_lang = "it", file_in = upload(EXAMPLE))
   session$setInputs(selected_cols = character(0), clean_btn = 1)
   check("'Deseleziona tutte' + Pulisci: errore, non colonne di default", identical(rv$error, "err_no_cols") && is.null(rv$df_clean) && grepl("Nessuna colonna selezionata", page_html(output$preview_panel)))
-  session$setInputs(selected_cols = list(), clean_btn = 2)
-  check("lista vuota (come la invia il JavaScript): stesso errore", identical(rv$error, "err_no_cols"))
+  session$setInputs(selected_cols = from_js(), clean_btn = 2)
+  check("lista vuota come arriva dal JavaScript: stesso errore", identical(rv$error, "err_no_cols") && is.null(rv$df_clean))
   session$setInputs(selected_cols = default_cols(rv), clean_btn = 3)
   check("riselezionando le colonne la pulizia riparte", !is.null(rv$df_clean) && is.null(rv$error))
 }))
@@ -264,6 +271,52 @@ app_test(testServer(server, {
   check("ricaricando l'esempio lo stato a valle viene azzerato", is.null(rv$df_final) && is.null(rv$chart_png_b64) && nrow(rv$df_raw) == 24)
   session$setInputs(file_in = upload(EXAMPLE))
   check("caricando un file l'avviso 'esempio' sparisce e compare il nome del file", !isTRUE(rv$is_example) && !grepl(TR$en$example_note, page_html(output$file_info_chip), fixed = TRUE) && grepl("example_dualex.csv", page_html(output$file_info_chip), fixed = TRUE))
+}))
+
+# ══════════════════════════════════════════════════════════════════════════════
+section("10. Stato coerente fra i passi, ordine dei gruppi, avvisi tradotti")
+check("JS -> R: un array vuoto senza tipo diventa NULL (il problema da evitare)", is.null(shiny:::applyInputHandlers(list(x = list()))$x))
+check("JS -> R: con il tipo cleanex.strings un array vuoto resta vuoto, non NULL", identical(from_js(), character(0)) && identical(from_js("Chl", "NBI"), c("Chl", "NBI")))
+check("il JavaScript invia colonne e parametri con il tipo cleanex.strings",
+      all(vapply(c("selected_cols", "chart_params"), function(id) any(grepl(paste0("setInputValue('", id, ":cleanex.strings'"), q, fixed = TRUE)), logical(1))))
+app_test(testServer(server, {
+  session$setInputs(ui_lang = "en", file_in = upload(EXAMPLE))
+  session$setInputs(selected_cols = default_cols(rv), clean_btn = 1, trt_btn = 1, pivot_long = FALSE, pivot_btn = 1)
+  prev <- tempfile(fileext = ".csv"); writeLines(df_to_csv_string(rv$df_final), prev)
+  session$setInputs(merge_file_in = upload(prev), merge_btn = 1)
+  check("merge in wide: 48 righe", nrow(rv$df_merged) == 48)
+  session$setInputs(pivot_long = TRUE, pivot_btn = 2)
+  check("rigenerando il file finale il merge precedente viene azzerato (niente '-48 + 96')",
+        is.null(rv$df_merged) && rv$merge_warn == 0L && !any(grepl("Merge complete", page_html(output$merge_status_ui))) &&
+          !any(grepl("dl_merge_btn", guard(page_html(output$dl_merge_ui)))))
+  check("il file precedente resta caricato: nuovo merge -> errore colonne (wide + long)",
+        guard({ session$setInputs(merge_btn = 2); "ok" }) == "ok" && identical(rv$merge_error, "merge_err_cols"))
+  session$setInputs(trt_edit = list(g = "1", v = "Nuovo"), trt_btn = 2)
+  check("riassegnando i trattamenti il merge e l'errore di merge vengono azzerati", is.null(rv$df_merged) && is.null(rv$merge_error))
+  session$setInputs(clean_btn = 2)
+  check("ripulendo il file grafico, file finale e merge vengono azzerati", is.null(rv$df_final) && is.null(rv$chart_png_b64) && is.null(rv$df_merged))
+}))
+app_test(testServer(server, {
+  session$setInputs(ui_lang = "it", file_in = upload(EXAMPLE))
+  session$setInputs(selected_cols = default_cols(rv), clean_btn = 1, trt_btn = 1, pivot_long = FALSE, pivot_btn = 1)
+  session$setInputs(chart_params = from_js(), chart_btn = 1)
+  check("grafico con tutti i parametri deselezionati: nessun grafico, avviso tradotto",
+        is.null(rv$chart_png_b64) && isTRUE(rv$chart_no_sel) && grepl(TR$it$warn_no_params, page_html(output$chart_render_wrap), fixed = TRUE))
+  session$setInputs(ui_lang = "fr")
+  check("avviso 'nessun parametro' segue il cambio lingua", grepl(TR$fr$warn_no_params, page_html(output$chart_render_wrap), fixed = TRUE))
+  session$setInputs(chart_params = from_js("NBI"), chart_btn = 2)
+  check("riselezionando un parametro il grafico viene generato", !is.null(rv$chart_png_b64) && !isTRUE(rv$chart_no_sel))
+  bad <- tempfile(fileext = ".csv"); writeLines("x,y\n1,2", bad)
+  session$setInputs(merge_file_in = upload(bad), merge_btn = 1)
+  check("errore di merge mostrato in francese", grepl(TR$fr$merge_err_cols, page_html(output$merge_status_ui), fixed = TRUE))
+  session$setInputs(ui_lang = "es")
+  check("errore di merge tradotto al cambio lingua", grepl(TR$es$merge_err_cols, page_html(output$merge_status_ui), fixed = TRUE))
+}))
+grp_file <- function(groups) write_tmp(paste0(HDR5, "\n", paste(sprintf("16/07/2026;10:00:%02d;;;;;28.1;%s;1;sup;38.6;1.2;0.1;30.2;", seq_along(groups), groups), collapse = "\n"), "\n"))
+for (g in list(list(c("T10", "T2", "T1"), c("T1", "T2", "T10")), list(c("10", "2", "", "1"), c("", "1", "2", "10")))) app_test(testServer(server, {
+  session$setInputs(ui_lang = "en", file_in = upload(grp_file(g[[1]])))
+  session$setInputs(selected_cols = default_cols(rv), clean_btn = 1)
+  check(sprintf("gruppi al passo 4 in ordine naturale (%s)", paste(g[[2]], collapse = ",")), identical(rv$groups, g[[2]]), paste(rv$groups, collapse = ","))
 }))
 
 # ══════════════════════════════════════════════════════════════════════════════
